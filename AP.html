@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>菜單｜延平街阿伯的煎鳥蛋</title>
+<meta name="description" content="延平街阿伯的煎鳥蛋菜單：蝦仁煎鳥蛋、煎鳥蛋／茶葉鳥蛋（小份6顆、大份11顆）、茶葉蛋，7種口味任選。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥚</text></svg>">
+</head>
+<body>
+
+<!-- ===== 頁首（與首頁相同） ===== -->
+<header class="site-header">
+  <div class="nav-wrap">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">🥚</span>
+      <span class="brand-text">
+        <strong>延平街阿伯的煎鳥蛋</strong>
+        <small>Yanping St. Grandpa's Quail Eggs</small>
+      </span>
+    </a>
+
+    <button class="nav-toggle" type="button" aria-label="開啟選單" aria-expanded="false">☰</button>
+
+    <nav class="site-nav" id="siteNav">
+      <a href="index.html">首頁</a>
+      <a href="menu.html" class="active">菜單</a>
+      <a href="location.html">地點</a>
+      <a href="news.html">最新消息</a>
+      <a href="contact.html">與我們聯絡與意見回饋</a>
+      <a href="links.html">我建立的其他網站</a>
+      <div class="lang">
+        <button class="lang-btn" type="button">🌐 Language</button>
+        <div class="lang-menu">
+          <a href="#" data-lang="zh">繁體中文</a>
+          <a href="#" data-lang="en">English</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== 頁面標題 ===== -->
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="麵包屑">
+      <a href="index.html">首頁</a> <span>/</span> <span>菜單</span>
+    </nav>
+    <h1>菜單內容</h1>
+    <p class="hero-sub">現點現煎，口味現選。<br>小份 6 顆、大份 11 顆，通通銅板價。</p>
+  </div>
+</section>
+
+<!-- ===== 菜單列表 ===== -->
+<section class="block">
+  <div class="container narrow">
+    <div class="menu-list">
+
+      <!-- 蝦仁煎鳥蛋 -->
+      <article class="card menu-item">
+        <div class="menu-main">
+          <h2>蝦仁煎鳥蛋 <span class="qty">（6 顆／份）</span></h2>
+          <p class="muted">多了蝦仁的鮮味，是老客人常點的加料版。</p>
+        </div>
+        <div class="price">$50.00</div>
+      </article>
+
+      <!-- 小份 -->
+      <article class="card menu-item">
+        <div class="menu-main">
+          <h2>煎鳥蛋／茶葉鳥蛋 <span class="qty">（小份 6 顆）</span></h2>
+          <p class="muted">可選煎鳥蛋或茶葉鳥蛋。</p>
+          <div class="flavors">
+            <span class="flavors-label">口味：</span>
+            <span class="chip">原味</span>
+            <span class="chip">胡椒鹽</span>
+            <span class="chip">蕃茄醬</span>
+            <span class="chip">醬油膏</span>
+            <span class="chip">海苔粉</span>
+            <span class="chip">辣椒醬</span>
+            <span class="chip">梅子粉</span>
+          </div>
+        </div>
+        <div class="price">$30.00</div>
+      </article>
+
+      <!-- 大份 -->
+      <article class="card menu-item">
+        <div class="menu-main">
+          <h2>煎／茶葉鳥蛋 <span class="qty">（大份 11 顆）</span></h2>
+          <p class="muted">份量加倍，分著吃剛剛好。</p>
+          <div class="flavors">
+            <span class="flavors-label">口味：</span>
+            <span class="chip">原味</span>
+            <span class="chip">胡椒鹽</span>
+            <span class="chip">蕃茄醬</span>
+            <span class="chip">醬油膏</span>
+            <span class="chip">海苔粉</span>
+            <span class="chip">辣椒醬</span>
+            <span class="chip">梅子粉</span>
+          </div>
+        </div>
+        <div class="price">$50.00</div>
+      </article>
+
+      <!-- 茶葉蛋 -->
+      <article class="card menu-item">
+        <div class="menu-main">
+          <h2>茶葉蛋 <span class="qty">（1 顆）</span></h2>
+          <p class="muted">滷得入味，邊走邊吃最方便。</p>
+        </div>
+        <div class="price">$10.00</div>
+      </article>
+
+    </div>
+
+    <p class="muted small">※ 口味可現場指定；食材售完為止，敬請見諒。</p>
+
+    <div class="hero-actions center" style="margin-top:2rem;">
+      <a class="btn btn-primary" href="location.html">怎麼去？</a>
+      <a class="btn btn-ghost" href="contact.html">意見回饋</a>
+    </div>
+  </div>
+</section>
+
+<!-- ===== CTA ===== -->
+<section class="cta">
+  <div class="container">
+    <h2>選好口味了嗎？來攤位找阿伯 🥚</h2>
+    <p>熱鍋現煎，香氣就是最好的招牌。</p>
+    <div class="hero-actions center">
+      <a class="btn btn-primary" href="location.html">營業地點</a>
+      <a class="btn btn-ghost" href="index.html">回首頁</a>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 頁尾（與首頁相同） ===== -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark">🥚</span>
+      <div>
+        <strong>延平街阿伯的煎鳥蛋</strong>
+        <p>臺南安平・延平街</p>
+      </div>
+    </div>
+    <div class="footer-links">
+      <p>電子郵件：<a href="mailto:anpingbirdegg@gmail.com">anpingbirdegg@gmail.com</a></p>
+      <p><a href="location.html">地點</a> ・ <a href="index.html">回首頁</a></p>
+    </div>
+  </div>
+  <p class="copyright">© <span class="js-year">2025</span> 延平街阿伯的煎鳥蛋 ・ 版權所有</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
+/* 菜單頁補充 */
+.page-hero { padding: 3rem 0 1.5rem; }
+.breadcrumb { font-size: .85rem; color: var(--muted, #8a7f6d); margin-bottom: .6rem; }
+.breadcrumb a { color: inherit; text-decoration: none; }
+.breadcrumb a:hover { text-decoration: underline; }
+
+.menu-list { display: grid; gap: 1rem; }
+
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.25rem;
+  padding: 1.4rem 1.5rem;
+}
+.menu-item h2 { font-size: 1.15rem; margin: 0 0 .4rem; }
+.menu-item .qty { font-size: .85rem; font-weight: 500; color: var(--muted, #8a7f6d); }
+.menu-item .muted { margin: 0 0 .6rem; }
+
+.price {
+  font-weight: 900;
+  font-size: 1.25rem;
+  color: #c0392b;
+  white-space: nowrap;
+}
+
+.flavors { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.flavors-label { font-size: .85rem; color: var(--muted, #8a7f6d); }
+.chip {
+  display: inline-block;
+  padding: .2rem .6rem;
+  font-size: .8rem;
+  border-radius: 999px;
+  background: #fdf3dd;
+  border: 1px solid #f0e0bd;
+  color: #7a5c1e;
+}
+
+@media (max-width: 560px) {
+  .menu-item { flex-direction: column; }
+  .price { align-self: flex-end; }
+}
