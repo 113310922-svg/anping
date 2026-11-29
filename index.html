@@ -197,6 +197,269 @@
   border: 1px solid #f0e0bd;
   color: #7a5c1e;
 }
+<div id="visitor-info-box" style="font-family: sans-serif; font-size: 13px; line-height: 1.85; padding: 14px 18px; border: 1px dashed #ffb6c1; border-radius: 12px; background: #fff9fa; color: #555; max-width: 360px;">
+  <div style="font-weight: bold; color: #e75480; margin-bottom: 4px; border-bottom: 1px dotted #ffd1dc; padding-bottom: 4px;">✨ 訪客即時偵測面板</div>
+  <div>📅 <b>現在時間：</b><span id="v-time">讀取中...</span></div>
+  <div>⏳ <b>停留時間：</b><span id="v-stay">0 秒</span></div>
+  <div>🔗 <b>訪客來源：</b><span id="v-ref">偵測中...</span></div>
+
+  <div style="margin: 6px 0; border-top: 1px dotted #ffd1dc;"></div>
+
+  <div>🌐 <b>你的 IP：</b><span id="v-ip">讀取中...</span></div>
+  <div>📡 <b>電信業者：</b><span id="v-isp">讀取中...</span></div>
+  <div>📍 <b>約略位置：</b><span id="v-loc">讀取中...</span></div>
+  <div>🧭 <b>經緯座標：</b><span id="v-coord">讀取中...</span></div>
+  <div style="margin: 2px 0 4px 0;">
+    <button id="btn-gps" type="button" style="font-size: 12px; padding: 3px 10px; border: 1px solid #ffb6c1; border-radius: 12px; background: #fff; color: #e75480; cursor: pointer;">📍 點此測試 GPS 精準地址</button>
+    <div id="v-gps-result" style="font-size: 12px; color: #777; margin-top: 3px; display: none;"></div>
+  </div>
+
+  <div style="margin: 6px 0; border-top: 1px dotted #ffd1dc;"></div>
+
+  <div>💻 <b>作業系統：</b><span id="v-os">偵測中...</span></div>
+  <div>📱 <b>使用裝置：</b><span id="v-device">偵測中...</span></div>
+  <div>🌐 <b>瀏覽器：</b><span id="v-browser">偵測中...</span></div>
+  <div>🖥️ <b>螢幕解析度：</b><span id="v-screen">偵測中...</span></div>
+  <div>👆 <b>觸控規格：</b><span id="v-touch">偵測中...</span></div>
+  <div>🎨 <b>系統主題：</b><span id="v-theme">偵測中...</span></div>
+  <div>⚙️ <b>CPU / 記憶體：</b><span id="v-hw">偵測中...</span></div>
+  <div>💾 <b>網頁空間配額：</b><span id="v-rom">偵測中...</span></div>
+  <div>🎮 <b>顯示晶片：</b><span id="v-gpu">偵測中...</span></div>
+  <div>🔋 <b>電池狀態：</b><span id="v-battery">偵測中...</span></div>
+  <div>📶 <b>網路環境：</b><span id="v-net">偵測中...</span></div>
+</div>
+
+<script>
+(async function() {
+  // 1. 即時日期、時鐘與農曆
+  function updateClock() {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+    const timeStr = now.toLocaleTimeString('zh-TW', { hour12: false });
+    let lunarStr = '';
+    try {
+      lunarStr = ' · ' + new Intl.DateTimeFormat('zh-TW-u-ca-chinese', { month: 'long', day: 'numeric' }).format(now);
+    } catch (e) {}
+    document.getElementById('v-time').textContent = `${dateStr} ${timeStr}${lunarStr}`;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // 2. 頁面停留計時器
+  const startTime = Date.now();
+  setInterval(() => {
+    const sec = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    document.getElementById('v-stay').textContent = m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
+  }, 1000);
+
+  // 3. 訪客來源 (Referrer)
+  const ref = document.referrer;
+  let refText = '直接輸入網址 / 書籤進入';
+  if (ref) {
+    try {
+      const u = new URL(ref);
+      refText = u.hostname.includes('google') ? 'Google 搜尋' : u.hostname;
+    } catch (e) {
+      refText = ref;
+    }
+  }
+  document.getElementById('v-ref').textContent = refText;
+
+  // 4. 取得 IP、ISP、城市位置與約略經緯度
+  try {
+    const res = await fetch('https://get.geojs.io/v1/ip/geo.json');
+    const data = await res.json();
+    document.getElementById('v-ip').textContent = data.ip || '未知';
+    document.getElementById('v-isp').textContent = data.organization_name || '未知';
+    const place = [data.country, data.region, data.city].filter(Boolean).join(' ');
+    document.getElementById('v-loc').textContent = place || '未知';
+    document.getElementById('v-coord').textContent = (data.latitude && data.longitude)
+      ? `${data.latitude}, ${data.longitude} (IP 約略)` : '未知';
+  } catch (e) {
+    try {
+      const res2 = await fetch('https://ipwho.is/');
+      const data2 = await res2.json();
+      document.getElementById('v-ip').textContent = data2.ip || '未知';
+      document.getElementById('v-isp').textContent = (data2.connection && data2.connection.isp) || '未知';
+      const place2 = [data2.country, data2.region, data2.city].filter(Boolean).join(' ');
+      document.getElementById('v-loc').textContent = place2 || '未知';
+      document.getElementById('v-coord').textContent = (data2.latitude && data2.longitude)
+        ? `${data2.latitude}, ${data2.longitude} (IP 約略)` : '未知';
+    } catch (err) {
+      document.getElementById('v-ip').textContent = '無法取得 (可能被阻擋)';
+      document.getElementById('v-isp').textContent = '無法取得';
+      document.getElementById('v-loc').textContent = '無法取得';
+      document.getElementById('v-coord').textContent = '無法取得';
+    }
+  }
+
+  // 5. 點擊觸發 GPS 精準定位與中文地址轉換
+  document.getElementById('btn-gps').addEventListener('click', function() {
+    const resBox = document.getElementById('v-gps-result');
+    resBox.style.display = 'block';
+    if (!navigator.geolocation) {
+      resBox.textContent = '你的瀏覽器不支援 GPS 定位';
+      return;
+    }
+    resBox.textContent = '🛰️ 正在請求衛星定位權限...';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lon = pos.coords.longitude.toFixed(6);
+      const acc = Math.round(pos.coords.accuracy);
+      document.getElementById('v-coord').textContent = `${lat}, ${lon} (誤差 ±${acc}m)`;
+      resBox.textContent = '🗺️ 正在解析街道地址...';
+      try {
+        const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-TW`);
+        const geoData = await geoRes.json();
+        resBox.textContent = geoData.display_name ? `🏠 ${geoData.display_name}` : '已取得精準座標，但查無門牌資料';
+      } catch (e) {
+        resBox.textContent = '已取得精準座標 (地址轉換服務暫時忙碌)';
+      }
+    }, (err) => {
+      resBox.textContent = '❌ 定位已取消或被瀏覽器拒絕';
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  });
+
+  // 6. 作業系統、裝置型號與瀏覽器
+  const ua = navigator.userAgent;
+  let os = '未知系統';
+  let device = '電腦 / 筆電';
+  let browser = '未知瀏覽器';
+
+  if (/Windows NT 10.0/.test(ua)) os = 'Windows 10 / 11';
+  else if (/Windows NT/.test(ua)) os = 'Windows';
+  else if (/Mac OS X/.test(ua) && !/iPhone|iPad|iPod/.test(ua)) os = 'macOS';
+  else if (/Android/.test(ua)) {
+    const match = ua.match(/Android\s([0-9\.]+)/);
+    os = match ? `Android ${match[1]}` : 'Android';
+    device = 'Android 手機 / 平板';
+  } else if (/iPhone/.test(ua)) {
+    const match = ua.match(/OS\s([0-9_]+)/);
+    os = match ? `iOS ${match[1].replace(/_/g, '.')}` : 'iOS';
+    device = 'iPhone';
+  } else if (/iPad/.test(ua)) {
+    os = 'iPadOS';
+    device = 'iPad';
+  } else if (/Linux/.test(ua)) {
+    os = 'Linux';
+  }
+
+  if (/Line\/([0-9\.]+)/i.test(ua)) browser = `LINE 內建瀏覽器 (${ua.match(/Line\/([0-9\.]+)/i)[1]})`;
+  else if (/Instagram/i.test(ua)) browser = 'Instagram 內建瀏覽器';
+  else if (/FBAN|FBAV/i.test(ua)) browser = 'Facebook 內建瀏覽器';
+  else if (/Edg\/([0-9\.]+)/.test(ua)) browser = `Edge ${ua.match(/Edg\/([0-9\.]+)/)[1]}`;
+  else if (/CriOS\/([0-9\.]+)/.test(ua)) browser = `Chrome (iOS) ${ua.match(/CriOS\/([0-9\.]+)/)[1]}`;
+  else if (/FxiOS\/([0-9\.]+)/.test(ua)) browser = `Firefox (iOS) ${ua.match(/FxiOS\/([0-9\.]+)/)[1]}`;
+  else if (/Firefox\/([0-9\.]+)/.test(ua)) browser = `Firefox ${ua.match(/Firefox\/([0-9\.]+)/)[1]}`;
+  else if (/Chrome\/([0-9\.]+)/.test(ua) && !/Edg|OPR/.test(ua)) browser = `Chrome ${ua.match(/Chrome\/([0-9\.]+)/)[1]}`;
+  else if (/Safari\/([0-9\.]+)/.test(ua) && !/Chrome/.test(ua)) {
+    const vMatch = ua.match(/Version\/([0-9\.]+)/);
+    browser = vMatch ? `Safari ${vMatch[1]}` : 'Safari';
+  }
+
+  if (navigator.userAgentData) {
+    try {
+      const hints = await navigator.userAgentData.getHighEntropyValues([
+        'model', 'platform', 'platformVersion', 'fullVersionList'
+      ]);
+      if (hints.platform === 'Windows' && hints.platformVersion) {
+        const major = parseInt(hints.platformVersion.split('.')[0], 10);
+        os = major >= 13 ? 'Windows 11' : 'Windows 10';
+      } else if (hints.platform === 'Android' && hints.platformVersion) {
+        const realVer = hints.platformVersion.replace(/\.0\.0$/, '').replace(/\.0$/, '');
+        os = `Android ${realVer}`;
+      }
+      if (hints.model && hints.model.trim() !== '') {
+        device = hints.model;
+      }
+      if (hints.fullVersionList && hints.fullVersionList.length > 0) {
+        const realBrand = hints.fullVersionList.find(b => !/Not|Brand|Chromium/i.test(b.brand))
+          || hints.fullVersionList.find(b => /Chromium/i.test(b.brand));
+        if (realBrand) browser = `${realBrand.brand} ${realBrand.version}`;
+      }
+    } catch (e) {}
+  }
+
+  document.getElementById('v-os').textContent = os;
+  document.getElementById('v-device').textContent = device;
+  document.getElementById('v-browser').textContent = browser;
+
+  // 7. 螢幕解析度、觸控點數與系統主題
+  const dpr = window.devicePixelRatio || 1;
+  document.getElementById('v-screen').textContent = `${screen.width}×${screen.height} (視窗 ${window.innerWidth}×${window.innerHeight} / ${dpr}x)`;
+
+  const touch = navigator.maxTouchPoints || 0;
+  document.getElementById('v-touch').textContent = touch > 0 ? `支援 ${touch} 點觸控` : '無觸控 (滑鼠/鍵盤)';
+
+  const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  document.getElementById('v-theme').textContent = isDark ? '🌙 深色模式 (Dark)' : '☀️ 淺色模式 (Light)';
+
+  // 8. CPU、記憶體與網頁可用儲存配額 (ROM 配額)
+  const cores = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} 核心` : '未知核心';
+  const ram = navigator.deviceMemory ? `約 ${navigator.deviceMemory} GB` : '隱藏記憶體';
+  document.getElementById('v-hw').textContent = `${cores} / ${ram}`;
+
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      const usedMB = (est.usage / (1024 * 1024)).toFixed(1);
+      const quotaGB = (est.quota / (1024 * 1024 * 1024)).toFixed(1);
+      document.getElementById('v-rom').textContent = `已用 ${usedMB} MB / 可用 ${quotaGB} GB`;
+    } catch (e) {
+      document.getElementById('v-rom').textContent = '瀏覽器限制讀取';
+    }
+  } else {
+    document.getElementById('v-rom').textContent = '瀏覽器不支援';
+  }
+
+  // 9. GPU 顯示晶片
+  let gpu = '無法讀取';
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (gl) {
+      const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+      if (debugInfo) {
+        gpu = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL).replace(/^ANGLE \((.+)\)$/, '$1');
+      }
+    }
+  } catch (e) {}
+  document.getElementById('v-gpu').textContent = gpu;
+
+  // 10. 電池狀態
+  if (navigator.getBattery) {
+    try {
+      const battery = await navigator.getBattery();
+      const updateBattery = () => {
+        const level = Math.round(battery.level * 100);
+        const status = battery.charging ? '⚡充電中' : '🔋使用電池';
+        document.getElementById('v-battery').textContent = `${level}% (${status})`;
+      };
+      updateBattery();
+      battery.addEventListener('levelchange', updateBattery);
+      battery.addEventListener('chargingchange', updateBattery);
+    } catch (e) {
+      document.getElementById('v-battery').textContent = '瀏覽器限制讀取';
+    }
+  } else {
+    document.getElementById('v-battery').textContent = '不支援 (如 iOS/Safari)';
+  }
+
+  // 11. 網路環境 (優化 10Mbps 上限顯示)
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn) {
+    const rawType = conn.type && conn.type !== 'unknown' ? conn.type.toUpperCase() : '';
+    const effType = conn.effectiveType ? conn.effectiveType.toUpperCase() : '';
+    const typeLabel = rawType || (effType === '4G' ? '高速網路 (4G/Wi-Fi)' : effType);
+    const speed = conn.downlink ? (conn.downlink >= 10 ? '≥ 10 Mbps' : `約 ${conn.downlink} Mbps`) : '';
+    document.getElementById('v-net').textContent = [typeLabel, speed].filter(Boolean).join(' / ') || '未知';
+  } else {
+    document.getElementById('v-net').textContent = '瀏覽器限制讀取';
+  }
+})();
+</script>
 
 @media (max-width: 560px) {
   .menu-item { flex-direction: column; }
