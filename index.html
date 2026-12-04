@@ -1,467 +1,190 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>菜單｜延平街阿伯的煎鳥蛋</title>
-<meta name="description" content="延平街阿伯的煎鳥蛋菜單：蝦仁煎鳥蛋、煎鳥蛋／茶葉鳥蛋（小份6顆、大份11顆）、茶葉蛋，7種口味任選。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥚</text></svg>">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高雄輕軌環狀線 時刻計算器</title>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+body{background:#f0f2f5;padding:20px;margin:0}
+.card{max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:24px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+h2{margin-top:0;color:#00875a;text-align:center;font-size:21px;border-bottom:2px solid #e1f5ee;padding-bottom:12px}
+.form-group{margin-bottom:16px}
+label{display:block;font-weight:bold;margin-bottom:6px;color:#333}
+select,input{width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:16px;background:#fff}
+.date-selector{display:flex;border-radius:6px;overflow:hidden;border:1px solid #ccc;background:#fff}
+.date-selector label{flex:1;margin:0;padding:11px 2px;text-align:center;font-weight:normal;cursor:pointer;background:#f9f9f9;font-size:14px;border-right:1px solid #ddd}
+.date-selector label:last-child{border-right:none}
+.date-selector input[type="radio"]{display:none}
+.date-selector label.active{background:#00875a;color:#fff}
+button{width:100%;padding:12px;background:#00875a;color:#fff;border:none;border-radius:6px;font-size:18px;font-weight:bold;cursor:pointer;margin-top:10px}
+button:hover{background:#006b47}
+.result-box{margin-top:20px;padding:16px;background:#eefaf5;border-left:5px solid #00875a;border-radius:4px;display:none}
+.result-item{margin:8px 0;font-size:15px;color:#333}
+.result-item span{font-weight:bold;color:#000}
+.highlight{font-size:20px;color:#d32f2f;font-weight:bold}
+.route-detail{background:#fff;padding:12px;border-radius:6px;margin-top:10px;border:1px solid #b7e4d0;font-size:14px;line-height:1.7}
+.alt-option{margin-top:8px;padding-top:8px;border-top:1px dashed #ccc;color:#555}
+.note{font-size:12px;color:#888;margin-top:10px;text-align:center;border-top:1px solid #eee;padding-top:10px;line-height:1.7}
+.warn{background:#fff8e1;border-left:4px solid #ffa000;padding:8px 10px;border-radius:4px;font-size:13px;color:#795548;margin-top:10px}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;background:#e1f5ee;color:#00875a;margin-left:4px}
+</style>
 </head>
 <body>
+<div class="card">
+<h2>高雄輕軌環狀線 時刻計算器 <span style="font-size:13px;color:#888">v5.1</span></h2>
+<div class="form-group">
+<label>日期類型：</label>
+<div class="date-selector">
+<label class="active"><input type="radio" name="dayType" value="weekday" checked><span>平常日</span></label>
+<label><input type="radio" name="dayType" value="holiday"><span>假日</span></label>
+</div>
+</div>
+<div class="form-group"><label for="startStation">出發站：</label><select id="startStation"></select></div>
+<div class="form-group"><label for="endStation">到達站：</label><select id="endStation"></select></div>
+<div class="form-group"><label for="depTime">預計出發時間：</label><input type="time" id="depTime"></div>
+<button onclick="calculateRoute()">查詢車次與票價</button>
+<div id="result" class="result-box">
+<div class="result-item">搭乘方向：<span id="routeType">--</span></div>
+<div class="result-item">推薦搭乘班次：<span id="trainDep">--</span></div>
+<div class="result-item">預計抵達時間：<span id="trainArr">--</span></div>
+<div class="result-item">總乘車時間：<span id="duration">--</span></div>
+<div class="result-item">經過站數：<span id="stopCount">--</span></div>
+<div class="result-item">單程預估票價：<span id="fare" class="highlight">--</span></div>
+<div id="transferDetail" class="route-detail" style="display:none"></div>
+</div>
+<div class="note">
+※ <span class="badge">實測</span> C1、C2、C3、C14、C24、C37 使用試算表實測時刻<br>
+※ 其他站以 C1 發車時刻 + 偏移推算，誤差約 0～1 分鐘<br>
+※ C1 籬仔內為端點站，部分列車抵達後收車
+</div>
+</div>
+<script src="lrt-data.js"></script>
+<script>
+// 解析 "HHMM,HHMM" → 分鐘陣列（支援跨午夜 00:00~03:59）
+function parseTimes(str){
+  if(!str) return [];
+  return str.split(',').filter(Boolean).map(s=>{
+    let h=parseInt(s.substring(0,2),10), m=parseInt(s.substring(2,4),10);
+    if(h < 4) h += 24;
+    return h*60+m;
+  }).sort((a,b)=>a-b);
+}
 
-<!-- ===== 頁首（與首頁相同） ===== -->
-<header class="site-header">
-  <div class="nav-wrap">
-    <a class="brand" href="index.html">
-      <span class="brand-mark">🥚</span>
-      <span class="brand-text">
-        <strong>延平街阿伯的煎鳥蛋</strong>
-        <small>Yanping St. Grandpa's Quail Eggs</small>
-      </span>
-    </a>
+function fmt(m){
+  const hh = Math.floor(m/60)%24;
+  const mm = m%60;
+  return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+}
 
-    <button class="nav-toggle" type="button" aria-label="開啟選單" aria-expanded="false">☰</button>
+// 取某站某方向某日期的到站時間陣列
+function getStationTimes(stationId, dayType, dir){
+  // 修正鍵名對應：wf, wr, hf, hr
+  const dayPrefix = dayType === 'weekday' ? 'w' : 'h';
+  const dirSuffix = dir === 'fwd' ? 'f' : 'r';
+  const key = dayPrefix + dirSuffix;
 
-    <nav class="site-nav" id="siteNav">
-      <a href="index.html">首頁</a>
-      <a href="menu.html" class="active">菜單</a>
-      <a href="location.html">地點</a>
-      <a href="news.html">最新消息</a>
-      <a href="contact.html">與我們聯絡與意見回饋</a>
-      <a href="links.html">我建立的其他網站</a>
-      <div class="lang">
-        <button class="lang-btn" type="button">🌐 Language</button>
-        <div class="lang-menu">
-          <a href="#" data-lang="zh">繁體中文</a>
-          <a href="#" data-lang="en">English</a>
-        </div>
-      </div>
-    </nav>
-  </div>
-</header>
+  const d = LRT_DATA[stationId];
+  if(d && d[key]) return parseTimes(d[key]); // 實測資料
 
-<!-- ===== 頁面標題 ===== -->
-<section class="page-hero">
-  <div class="container">
-    <nav class="breadcrumb" aria-label="麵包屑">
-      <a href="index.html">首頁</a> <span>/</span> <span>菜單</span>
-    </nav>
-    <h1>菜單內容</h1>
-    <p class="hero-sub">現點現煎，口味現選。<br>小份 6 顆、大份 11 顆，通通銅板價。</p>
-  </div>
-</section>
+  // 偏移推算：用 C1 對應方向 + 偏移
+  const st = LRT_STATIONS.find(s=>s.id===stationId);
+  const off = dir==='fwd' ? st.f : st.r;
+  return parseTimes(LRT_DATA['C1'][key]).map(t=>t+off);
+}
 
-<!-- ===== 菜單列表 ===== -->
-<section class="block">
-  <div class="container narrow">
-    <div class="menu-list">
+let allStations=[];
+window.onload=function(){
+  if(typeof LRT_STATIONS === 'undefined' || typeof LRT_DATA === 'undefined'){
+    alert('找不到 lrt-data.js 資料檔，請確認兩個檔案位於同一資料夾內！');
+    return;
+  }
+  const sSel=document.getElementById('startStation'), eSel=document.getElementById('endStation');
+  LRT_STATIONS.forEach((s,i)=>{
+    allStations.push({...s,idx:i});
+    sSel.add(new Option(s.name,i));
+    eSel.add(new Option(s.name,i));
+  });
+  sSel.selectedIndex=0; 
+  eSel.selectedIndex=14;
 
-      <!-- 蝦仁煎鳥蛋 -->
-      <article class="card menu-item">
-        <div class="menu-main">
-          <h2>蝦仁煎鳥蛋 <span class="qty">（6 顆／份）</span></h2>
-          <p class="muted">多了蝦仁的鮮味，是老客人常點的加料版。</p>
-        </div>
-        <div class="price">$50.00</div>
-      </article>
+  const now=new Date();
+  document.getElementById('depTime').value=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
 
-      <!-- 小份 -->
-      <article class="card menu-item">
-        <div class="menu-main">
-          <h2>煎鳥蛋／茶葉鳥蛋 <span class="qty">（小份 6 顆）</span></h2>
-          <p class="muted">可選煎鳥蛋或茶葉鳥蛋。</p>
-          <div class="flavors">
-            <span class="flavors-label">口味：</span>
-            <span class="chip">原味</span>
-            <span class="chip">胡椒鹽</span>
-            <span class="chip">蕃茄醬</span>
-            <span class="chip">醬油膏</span>
-            <span class="chip">海苔粉</span>
-            <span class="chip">辣椒醬</span>
-            <span class="chip">梅子粉</span>
-          </div>
-        </div>
-        <div class="price">$30.00</div>
-      </article>
+  document.querySelectorAll('input[name="dayType"]').forEach(r=>{
+    r.addEventListener('change',function(){
+      document.querySelectorAll('.date-selector label').forEach(l=>l.classList.remove('active'));
+      this.closest('label').classList.add('active');
+      if(document.getElementById('result').style.display==='block') calculateRoute();
+    });
+  });
+};
 
-      <!-- 大份 -->
-      <article class="card menu-item">
-        <div class="menu-main">
-          <h2>煎／茶葉鳥蛋 <span class="qty">（大份 11 顆）</span></h2>
-          <p class="muted">份量加倍，分著吃剛剛好。</p>
-          <div class="flavors">
-            <span class="flavors-label">口味：</span>
-            <span class="chip">原味</span>
-            <span class="chip">胡椒鹽</span>
-            <span class="chip">蕃茄醬</span>
-            <span class="chip">醬油膏</span>
-            <span class="chip">海苔粉</span>
-            <span class="chip">辣椒醬</span>
-            <span class="chip">梅子粉</span>
-          </div>
-        </div>
-        <div class="price">$50.00</div>
-      </article>
+function calculateRoute(){
+  const dayType=document.querySelector('input[name="dayType"]:checked').value;
+  const sIdx=parseInt(document.getElementById('startStation').value,10);
+  const eIdx=parseInt(document.getElementById('endStation').value,10);
+  const depStr=document.getElementById('depTime').value;
 
-      <!-- 茶葉蛋 -->
-      <article class="card menu-item">
-        <div class="menu-main">
-          <h2>茶葉蛋 <span class="qty">（1 顆）</span></h2>
-          <p class="muted">滷得入味，邊走邊吃最方便。</p>
-        </div>
-        <div class="price">$10.00</div>
-      </article>
+  if(sIdx===eIdx){alert('出發站與到達站相同！');return}
+  if(!depStr){alert('請選擇出發時間！');return}
 
-    </div>
+  const A=allStations[sIdx], B=allStations[eIdx];
+  const userMin=parseTimeStr(depStr);
+  const dayLabel=dayType==='holiday'?'🏖️ 假日':'📅 平常日';
 
-    <p class="muted small">※ 口味可現場指定；食材售完為止，敬請見諒。</p>
+  // 選擇較快方向
+  const fwdDur=(B.f-A.f+LOOP)%LOOP;
+  const revDur=(B.r-A.r+LOOP)%LOOP;
+  let dir, ride;
+  if(fwdDur<=revDur){dir='fwd'; ride=fwdDur}
+  else{dir='rev'; ride=revDur}
+  const dirName=dir==='fwd'?'順行（1號線 順時針）':'逆行（2號線 逆時針）';
 
-    <div class="hero-actions center" style="margin-top:2rem;">
-      <a class="btn btn-primary" href="location.html">怎麼去？</a>
-      <a class="btn btn-ghost" href="contact.html">意見回饋</a>
-    </div>
-  </div>
-</section>
+  // 取得出發站到站陣列
+  const times=getStationTimes(A.id, dayType, dir);
+  const next=times.filter(t=>t>=userMin).slice(0,2);
+  if(next.length===0){alert('已過末班車');return}
+  const dep1=next[0], arr1=dep1+ride;
 
-<!-- ===== CTA ===== -->
-<section class="cta">
-  <div class="container">
-    <h2>選好口味了嗎？來攤位找阿伯 🥚</h2>
-    <p>熱鍋現煎，香氣就是最好的招牌。</p>
-    <div class="hero-actions center">
-      <a class="btn btn-primary" href="location.html">營業地點</a>
-      <a class="btn btn-ghost" href="index.html">回首頁</a>
-    </div>
-  </div>
-</section>
+  // 經過站數
+  let cnt=0;
+  if(dir==='fwd'){let i=sIdx; while(i!==eIdx){i=(i+1)%LRT_STATIONS.length; cnt++}}
+  else{let i=sIdx; while(i!==eIdx){i=(i-1+LRT_STATIONS.length)%LRT_STATIONS.length; cnt++}}
 
-<!-- ===== 頁尾（與首頁相同） ===== -->
-<footer class="site-footer">
-  <div class="footer-inner">
-    <div class="footer-brand">
-      <span class="brand-mark">🥚</span>
-      <div>
-        <strong>延平街阿伯的煎鳥蛋</strong>
-        <p>臺南安平・延平街</p>
-      </div>
-    </div>
-    <div class="footer-links">
-      <p>電子郵件：<a href="mailto:anpingbirdegg@gmail.com">anpingbirdegg@gmail.com</a></p>
-      <p><a href="location.html">地點</a> ・ <a href="index.html">回首頁</a></p>
-    </div>
-  </div>
-  <p class="copyright">© <span class="js-year">2025</span> 延平街阿伯的煎鳥蛋 ・ 版權所有</p>
-</footer>
+  document.getElementById('routeType').innerHTML=`${dirName} <span style="font-size:13px;color:#888">${dayLabel}</span>`;
+  document.getElementById('trainDep').textContent=fmt(dep1);
+  document.getElementById('trainArr').textContent=fmt(arr1);
+  document.getElementById('duration').textContent=ride+' 分鐘';
+  document.getElementById('stopCount').textContent=cnt+' 站';
+  document.getElementById('fare').textContent='30 元';
 
-<script src="app.js"></script>
+  let html=`<strong>行程：</strong>${A.name} → ${B.name}<br>
+• 方向：${dirName}<br>
+• 行駛：<strong>${ride} 分鐘</strong>｜經過 <strong>${cnt} 站</strong><br>
+• <strong>【首選】</strong>${A.name} ${fmt(dep1)} → ${B.name} ${fmt(arr1)}`;
+  if(next.length>1){
+    html+=`<div class="alt-option">• <strong>【次一班】</strong>${A.name} ${fmt(next[1])} → ${B.name} ${fmt(next[1]+ride)}</div>`;
+  }
+
+  // 轉乘提示
+  const tr=[TRANSFER[A.id],TRANSFER[B.id]].filter(Boolean);
+  if(tr.length) html+=`<div class="warn">🔁 轉乘：${tr.join('、')}</div>`;
+
+  // C1 收車提醒
+  if(['C1','C2','C37'].includes(A.id)||['C1','C2','C37'].includes(B.id))
+    html+=`<div class="warn">⚠️ C1 籬仔內為端點站，部分列車抵達後收車，請留意。</div>`;
+
+  document.getElementById('transferDetail').innerHTML=html;
+  document.getElementById('transferDetail').style.display='block';
+  document.getElementById('result').style.display='block';
+}
+
+function parseTimeStr(s){
+  let [h,m]=s.split(':').map(Number);
+  if(h < 4) h += 24;
+  return h*60+m;
+}
+</script>
 </body>
 </html>
-/* 菜單頁補充 */
-.page-hero { padding: 3rem 0 1.5rem; }
-.breadcrumb { font-size: .85rem; color: var(--muted, #8a7f6d); margin-bottom: .6rem; }
-.breadcrumb a { color: inherit; text-decoration: none; }
-.breadcrumb a:hover { text-decoration: underline; }
-
-.menu-list { display: grid; gap: 1rem; }
-
-.menu-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1.25rem;
-  padding: 1.4rem 1.5rem;
-}
-.menu-item h2 { font-size: 1.15rem; margin: 0 0 .4rem; }
-.menu-item .qty { font-size: .85rem; font-weight: 500; color: var(--muted, #8a7f6d); }
-.menu-item .muted { margin: 0 0 .6rem; }
-
-.price {
-  font-weight: 900;
-  font-size: 1.25rem;
-  color: #c0392b;
-  white-space: nowrap;
-}
-
-.flavors { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-.flavors-label { font-size: .85rem; color: var(--muted, #8a7f6d); }
-.chip {
-  display: inline-block;
-  padding: .2rem .6rem;
-  font-size: .8rem;
-  border-radius: 999px;
-  background: #fdf3dd;
-  border: 1px solid #f0e0bd;
-  color: #7a5c1e;
-}
-<div id="visitor-info-box" style="font-family: sans-serif; font-size: 13px; line-height: 1.85; padding: 14px 18px; border: 1px dashed #ffb6c1; border-radius: 12px; background: #fff9fa; color: #555; max-width: 360px;">
-  <div style="font-weight: bold; color: #e75480; margin-bottom: 4px; border-bottom: 1px dotted #ffd1dc; padding-bottom: 4px;">✨ 訪客即時偵測面板</div>
-  <div>📅 <b>現在時間：</b><span id="v-time">讀取中...</span></div>
-  <div>⏳ <b>停留時間：</b><span id="v-stay">0 秒</span></div>
-  <div>🔗 <b>訪客來源：</b><span id="v-ref">偵測中...</span></div>
-
-  <div style="margin: 6px 0; border-top: 1px dotted #ffd1dc;"></div>
-
-  <div>🌐 <b>你的 IP：</b><span id="v-ip">讀取中...</span></div>
-  <div>📡 <b>電信業者：</b><span id="v-isp">讀取中...</span></div>
-  <div>📍 <b>約略位置：</b><span id="v-loc">讀取中...</span></div>
-  <div>🧭 <b>經緯座標：</b><span id="v-coord">讀取中...</span></div>
-  <div style="margin: 2px 0 4px 0;">
-    <button id="btn-gps" type="button" style="font-size: 12px; padding: 3px 10px; border: 1px solid #ffb6c1; border-radius: 12px; background: #fff; color: #e75480; cursor: pointer;">📍 點此測試 GPS 精準地址</button>
-    <div id="v-gps-result" style="font-size: 12px; color: #777; margin-top: 3px; display: none;"></div>
-  </div>
-
-  <div style="margin: 6px 0; border-top: 1px dotted #ffd1dc;"></div>
-
-  <div>💻 <b>作業系統：</b><span id="v-os">偵測中...</span></div>
-  <div>📱 <b>使用裝置：</b><span id="v-device">偵測中...</span></div>
-  <div>🌐 <b>瀏覽器：</b><span id="v-browser">偵測中...</span></div>
-  <div>🖥️ <b>螢幕解析度：</b><span id="v-screen">偵測中...</span></div>
-  <div>👆 <b>觸控規格：</b><span id="v-touch">偵測中...</span></div>
-  <div>🎨 <b>系統主題：</b><span id="v-theme">偵測中...</span></div>
-  <div>⚙️ <b>CPU / 記憶體：</b><span id="v-hw">偵測中...</span></div>
-  <div>💾 <b>網頁空間配額：</b><span id="v-rom">偵測中...</span></div>
-  <div>🎮 <b>顯示晶片：</b><span id="v-gpu">偵測中...</span></div>
-  <div>🔋 <b>電池狀態：</b><span id="v-battery">偵測中...</span></div>
-  <div>📶 <b>網路環境：</b><span id="v-net">偵測中...</span></div>
-</div>
-
-<script>
-(async function() {
-  // 1. 即時日期、時鐘與農曆
-  function updateClock() {
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
-    const timeStr = now.toLocaleTimeString('zh-TW', { hour12: false });
-    let lunarStr = '';
-    try {
-      lunarStr = ' · ' + new Intl.DateTimeFormat('zh-TW-u-ca-chinese', { month: 'long', day: 'numeric' }).format(now);
-    } catch (e) {}
-    document.getElementById('v-time').textContent = `${dateStr} ${timeStr}${lunarStr}`;
-  }
-  updateClock();
-  setInterval(updateClock, 1000);
-
-  // 2. 頁面停留計時器
-  const startTime = Date.now();
-  setInterval(() => {
-    const sec = Math.floor((Date.now() - startTime) / 1000);
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    document.getElementById('v-stay').textContent = m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
-  }, 1000);
-
-  // 3. 訪客來源 (Referrer)
-  const ref = document.referrer;
-  let refText = '直接輸入網址 / 書籤進入';
-  if (ref) {
-    try {
-      const u = new URL(ref);
-      refText = u.hostname.includes('google') ? 'Google 搜尋' : u.hostname;
-    } catch (e) {
-      refText = ref;
-    }
-  }
-  document.getElementById('v-ref').textContent = refText;
-
-  // 4. 取得 IP、ISP、城市位置與約略經緯度
-  try {
-    const res = await fetch('https://get.geojs.io/v1/ip/geo.json');
-    const data = await res.json();
-    document.getElementById('v-ip').textContent = data.ip || '未知';
-    document.getElementById('v-isp').textContent = data.organization_name || '未知';
-    const place = [data.country, data.region, data.city].filter(Boolean).join(' ');
-    document.getElementById('v-loc').textContent = place || '未知';
-    document.getElementById('v-coord').textContent = (data.latitude && data.longitude)
-      ? `${data.latitude}, ${data.longitude} (IP 約略)` : '未知';
-  } catch (e) {
-    try {
-      const res2 = await fetch('https://ipwho.is/');
-      const data2 = await res2.json();
-      document.getElementById('v-ip').textContent = data2.ip || '未知';
-      document.getElementById('v-isp').textContent = (data2.connection && data2.connection.isp) || '未知';
-      const place2 = [data2.country, data2.region, data2.city].filter(Boolean).join(' ');
-      document.getElementById('v-loc').textContent = place2 || '未知';
-      document.getElementById('v-coord').textContent = (data2.latitude && data2.longitude)
-        ? `${data2.latitude}, ${data2.longitude} (IP 約略)` : '未知';
-    } catch (err) {
-      document.getElementById('v-ip').textContent = '無法取得 (可能被阻擋)';
-      document.getElementById('v-isp').textContent = '無法取得';
-      document.getElementById('v-loc').textContent = '無法取得';
-      document.getElementById('v-coord').textContent = '無法取得';
-    }
-  }
-
-  // 5. 點擊觸發 GPS 精準定位與中文地址轉換
-  document.getElementById('btn-gps').addEventListener('click', function() {
-    const resBox = document.getElementById('v-gps-result');
-    resBox.style.display = 'block';
-    if (!navigator.geolocation) {
-      resBox.textContent = '你的瀏覽器不支援 GPS 定位';
-      return;
-    }
-    resBox.textContent = '🛰️ 正在請求衛星定位權限...';
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const lat = pos.coords.latitude.toFixed(6);
-      const lon = pos.coords.longitude.toFixed(6);
-      const acc = Math.round(pos.coords.accuracy);
-      document.getElementById('v-coord').textContent = `${lat}, ${lon} (誤差 ±${acc}m)`;
-      resBox.textContent = '🗺️ 正在解析街道地址...';
-      try {
-        const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-TW`);
-        const geoData = await geoRes.json();
-        resBox.textContent = geoData.display_name ? `🏠 ${geoData.display_name}` : '已取得精準座標，但查無門牌資料';
-      } catch (e) {
-        resBox.textContent = '已取得精準座標 (地址轉換服務暫時忙碌)';
-      }
-    }, (err) => {
-      resBox.textContent = '❌ 定位已取消或被瀏覽器拒絕';
-    }, { enableHighAccuracy: true, timeout: 10000 });
-  });
-
-  // 6. 作業系統、裝置型號與瀏覽器
-  const ua = navigator.userAgent;
-  let os = '未知系統';
-  let device = '電腦 / 筆電';
-  let browser = '未知瀏覽器';
-
-  if (/Windows NT 10.0/.test(ua)) os = 'Windows 10 / 11';
-  else if (/Windows NT/.test(ua)) os = 'Windows';
-  else if (/Mac OS X/.test(ua) && !/iPhone|iPad|iPod/.test(ua)) os = 'macOS';
-  else if (/Android/.test(ua)) {
-    const match = ua.match(/Android\s([0-9\.]+)/);
-    os = match ? `Android ${match[1]}` : 'Android';
-    device = 'Android 手機 / 平板';
-  } else if (/iPhone/.test(ua)) {
-    const match = ua.match(/OS\s([0-9_]+)/);
-    os = match ? `iOS ${match[1].replace(/_/g, '.')}` : 'iOS';
-    device = 'iPhone';
-  } else if (/iPad/.test(ua)) {
-    os = 'iPadOS';
-    device = 'iPad';
-  } else if (/Linux/.test(ua)) {
-    os = 'Linux';
-  }
-
-  if (/Line\/([0-9\.]+)/i.test(ua)) browser = `LINE 內建瀏覽器 (${ua.match(/Line\/([0-9\.]+)/i)[1]})`;
-  else if (/Instagram/i.test(ua)) browser = 'Instagram 內建瀏覽器';
-  else if (/FBAN|FBAV/i.test(ua)) browser = 'Facebook 內建瀏覽器';
-  else if (/Edg\/([0-9\.]+)/.test(ua)) browser = `Edge ${ua.match(/Edg\/([0-9\.]+)/)[1]}`;
-  else if (/CriOS\/([0-9\.]+)/.test(ua)) browser = `Chrome (iOS) ${ua.match(/CriOS\/([0-9\.]+)/)[1]}`;
-  else if (/FxiOS\/([0-9\.]+)/.test(ua)) browser = `Firefox (iOS) ${ua.match(/FxiOS\/([0-9\.]+)/)[1]}`;
-  else if (/Firefox\/([0-9\.]+)/.test(ua)) browser = `Firefox ${ua.match(/Firefox\/([0-9\.]+)/)[1]}`;
-  else if (/Chrome\/([0-9\.]+)/.test(ua) && !/Edg|OPR/.test(ua)) browser = `Chrome ${ua.match(/Chrome\/([0-9\.]+)/)[1]}`;
-  else if (/Safari\/([0-9\.]+)/.test(ua) && !/Chrome/.test(ua)) {
-    const vMatch = ua.match(/Version\/([0-9\.]+)/);
-    browser = vMatch ? `Safari ${vMatch[1]}` : 'Safari';
-  }
-
-  if (navigator.userAgentData) {
-    try {
-      const hints = await navigator.userAgentData.getHighEntropyValues([
-        'model', 'platform', 'platformVersion', 'fullVersionList'
-      ]);
-      if (hints.platform === 'Windows' && hints.platformVersion) {
-        const major = parseInt(hints.platformVersion.split('.')[0], 10);
-        os = major >= 13 ? 'Windows 11' : 'Windows 10';
-      } else if (hints.platform === 'Android' && hints.platformVersion) {
-        const realVer = hints.platformVersion.replace(/\.0\.0$/, '').replace(/\.0$/, '');
-        os = `Android ${realVer}`;
-      }
-      if (hints.model && hints.model.trim() !== '') {
-        device = hints.model;
-      }
-      if (hints.fullVersionList && hints.fullVersionList.length > 0) {
-        const realBrand = hints.fullVersionList.find(b => !/Not|Brand|Chromium/i.test(b.brand))
-          || hints.fullVersionList.find(b => /Chromium/i.test(b.brand));
-        if (realBrand) browser = `${realBrand.brand} ${realBrand.version}`;
-      }
-    } catch (e) {}
-  }
-
-  document.getElementById('v-os').textContent = os;
-  document.getElementById('v-device').textContent = device;
-  document.getElementById('v-browser').textContent = browser;
-
-  // 7. 螢幕解析度、觸控點數與系統主題
-  const dpr = window.devicePixelRatio || 1;
-  document.getElementById('v-screen').textContent = `${screen.width}×${screen.height} (視窗 ${window.innerWidth}×${window.innerHeight} / ${dpr}x)`;
-
-  const touch = navigator.maxTouchPoints || 0;
-  document.getElementById('v-touch').textContent = touch > 0 ? `支援 ${touch} 點觸控` : '無觸控 (滑鼠/鍵盤)';
-
-  const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  document.getElementById('v-theme').textContent = isDark ? '🌙 深色模式 (Dark)' : '☀️ 淺色模式 (Light)';
-
-  // 8. CPU、記憶體與網頁可用儲存配額 (ROM 配額)
-  const cores = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} 核心` : '未知核心';
-  const ram = navigator.deviceMemory ? `約 ${navigator.deviceMemory} GB` : '隱藏記憶體';
-  document.getElementById('v-hw').textContent = `${cores} / ${ram}`;
-
-  if (navigator.storage && navigator.storage.estimate) {
-    try {
-      const est = await navigator.storage.estimate();
-      const usedMB = (est.usage / (1024 * 1024)).toFixed(1);
-      const quotaGB = (est.quota / (1024 * 1024 * 1024)).toFixed(1);
-      document.getElementById('v-rom').textContent = `已用 ${usedMB} MB / 可用 ${quotaGB} GB`;
-    } catch (e) {
-      document.getElementById('v-rom').textContent = '瀏覽器限制讀取';
-    }
-  } else {
-    document.getElementById('v-rom').textContent = '瀏覽器不支援';
-  }
-
-  // 9. GPU 顯示晶片
-  let gpu = '無法讀取';
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    if (gl) {
-      const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
-      if (debugInfo) {
-        gpu = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL).replace(/^ANGLE \((.+)\)$/, '$1');
-      }
-    }
-  } catch (e) {}
-  document.getElementById('v-gpu').textContent = gpu;
-
-  // 10. 電池狀態
-  if (navigator.getBattery) {
-    try {
-      const battery = await navigator.getBattery();
-      const updateBattery = () => {
-        const level = Math.round(battery.level * 100);
-        const status = battery.charging ? '⚡充電中' : '🔋使用電池';
-        document.getElementById('v-battery').textContent = `${level}% (${status})`;
-      };
-      updateBattery();
-      battery.addEventListener('levelchange', updateBattery);
-      battery.addEventListener('chargingchange', updateBattery);
-    } catch (e) {
-      document.getElementById('v-battery').textContent = '瀏覽器限制讀取';
-    }
-  } else {
-    document.getElementById('v-battery').textContent = '不支援 (如 iOS/Safari)';
-  }
-
-  // 11. 網路環境 (優化 10Mbps 上限顯示)
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  if (conn) {
-    const rawType = conn.type && conn.type !== 'unknown' ? conn.type.toUpperCase() : '';
-    const effType = conn.effectiveType ? conn.effectiveType.toUpperCase() : '';
-    const typeLabel = rawType || (effType === '4G' ? '高速網路 (4G/Wi-Fi)' : effType);
-    const speed = conn.downlink ? (conn.downlink >= 10 ? '≥ 10 Mbps' : `約 ${conn.downlink} Mbps`) : '';
-    document.getElementById('v-net').textContent = [typeLabel, speed].filter(Boolean).join(' / ') || '未知';
-  } else {
-    document.getElementById('v-net').textContent = '瀏覽器限制讀取';
-  }
-})();
-</script>
-
-@media (max-width: 560px) {
-  .menu-item { flex-direction: column; }
-  .price { align-self: flex-end; }
-}
