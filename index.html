@@ -32,7 +32,7 @@ button:hover{background:#006b47}
 </head>
 <body>
 <div class="card">
-<h2>高雄輕軌環狀線 時刻計算器 <span style="font-size:13px;color:#888">v5.1</span></h2>
+<h2>高雄輕軌環狀線 時刻計算器 <span style="font-size:13px;color:#888">v5.2</span></h2>
 <div class="form-group">
 <label>日期類型：</label>
 <div class="date-selector">
@@ -54,8 +54,8 @@ button:hover{background:#006b47}
 <div id="transferDetail" class="route-detail" style="display:none"></div>
 </div>
 <div class="note">
-※ <span class="badge">實測</span> C1、C2、C3、C14、C24、C37 使用試算表實測時刻<br>
-※ 其他站以 C1 發車時刻 + 偏移推算，誤差約 0～1 分鐘<br>
+※ <span class="badge">實測</span> C1、C2、C3、C14、C24、C37 直接沿用試算表實測時刻<br>
+※ 其他站以行駛方向「最近上游實測站」+ 站間行駛分鐘數推算<br>
 ※ C1 籬仔內為端點站，部分列車抵達後收車
 </div>
 </div>
@@ -79,18 +79,36 @@ function fmt(m){
 
 // 取某站某方向某日期的到站時間陣列
 function getStationTimes(stationId, dayType, dir){
-  // 修正鍵名對應：wf, wr, hf, hr
   const dayPrefix = dayType === 'weekday' ? 'w' : 'h';
   const dirSuffix = dir === 'fwd' ? 'f' : 'r';
   const key = dayPrefix + dirSuffix;
 
+  // 1. 若該站本身在 LRT_DATA 有實測資料（C1, C2, C3, C14, C24, C37），直接沿用
   const d = LRT_DATA[stationId];
-  if(d && d[key]) return parseTimes(d[key]); // 實測資料
+  if(d && d[key]) return parseTimes(d[key]);
 
-  // 偏移推算：用 C1 對應方向 + 偏移
-  const st = LRT_STATIONS.find(s=>s.id===stationId);
-  const off = dir==='fwd' ? st.f : st.r;
-  return parseTimes(LRT_DATA['C1'][key]).map(t=>t+off);
+  // 2. 否則沿行駛方向往回找「最近的上游實測站」來做偏移推算
+  const targetIdx = LRT_STATIONS.findIndex(s => s.id === stationId);
+  const targetSt = LRT_STATIONS[targetIdx];
+  const n = LRT_STATIONS.length;
+  const step = dir === 'fwd' ? -1 : 1; // 順行往回找上一站(-1)，逆行往回找下一站(+1)
+
+  let refSt = LRT_STATIONS[0];
+  for(let i = 1; i < n; i++){
+    const candIdx = (targetIdx + i * step + n) % n;
+    const candSt = LRT_STATIONS[candIdx];
+    if(LRT_DATA[candSt.id] && LRT_DATA[candSt.id][key]){
+      refSt = candSt;
+      break;
+    }
+  }
+
+  // 計算從最近上游實測站到目標站的行駛分鐘差
+  const off = dir === 'fwd'
+    ? (targetSt.f - refSt.f + LOOP) % LOOP
+    : (targetSt.r - refSt.r + LOOP) % LOOP;
+
+  return parseTimes(LRT_DATA[refSt.id][key]).map(t => t + off);
 }
 
 let allStations=[];
