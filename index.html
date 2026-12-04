@@ -34,7 +34,7 @@ button:hover{background:#006b47}
 </head>
 <body>
 <div class="card">
-<h2>高雄輕軌環狀線 時刻計算器 <span style="font-size:13px;color:#888">v6.0</span></h2>
+<h2>高雄輕軌環狀線 時刻計算器 <span style="font-size:13px;color:#888">v7.0</span></h2>
 <div class="form-group">
 <label>日期類型：</label>
 <div class="date-selector">
@@ -45,7 +45,7 @@ button:hover{background:#006b47}
 <div class="form-group"><label for="startStation">出發站：</label><select id="startStation"></select></div>
 <div class="form-group"><label for="endStation">到達站：</label><select id="endStation"></select></div>
 <div class="form-group"><label for="depTime">預計出發時間：</label><input type="time" id="depTime"></div>
-<button onclick="calculateRoute()">查詢車次與票價</button>
+<button onclick="renderRoute()">查詢車次與票價</button>
 <div id="result" class="result-box">
 <div class="result-item">搭乘方向：<span id="routeType">--</span></div>
 <div class="result-item">推薦搭乘班次：<span id="trainDep">--</span></div>
@@ -65,283 +65,76 @@ button:hover{background:#006b47}
 </div>
 </div>
 
-<!-- 載入時刻資料與票價資料（若無 lrt-ticket.js 亦不影響運作） -->
+<!-- 依序載入資料檔與計算引擎 -->
 <script src="lrt-data.js"></script>
 <script src="lrt-ticket.js"></script>
+<script src="lrt-engine.js"></script>
 <script>
-// 內建 38 站英文站名與順行累計里程(km)對照表（作為無 lrt-ticket.js 時之自動計算基準）
-const STATION_META = {
-  'C1':  {zh:'C1 籬仔內',           en:'Lizihnei',                                      dist:0.000},
-  'C2':  {zh:'C2 凱旋瑞田',         en:'Kaisyuan Rueitian',                             dist:0.766},
-  'C3':  {zh:'C3 前鎮之星',         en:'Cianjhen Star',                                 dist:1.402},
-  'C4':  {zh:'C4 凱旋中華',         en:'Kaisyuan Jhonghua',                             dist:1.942},
-  'C5':  {zh:'C5 夢時代',           en:'Dream Mall',                                    dist:2.657},
-  'C6':  {zh:'C6 經貿園區',         en:'Commerce and Trade Park',                       dist:3.372},
-  'C7':  {zh:'C7 軟體園區',         en:'Software Technology Park',                      dist:3.928},
-  'C8':  {zh:'C8 高雄展覽館',       en:'Kaohsiung Exhibition Center',                   dist:4.583},
-  'C9':  {zh:'C9 旅運中心',         en:'Cruise Terminal',                               dist:5.099},
-  'C10': {zh:'C10 光榮碼頭',        en:'Glory Pier',                                    dist:5.793},
-  'C11': {zh:'C11 真愛碼頭',        en:'Love Pier',                                     dist:6.431},
-  'C12': {zh:'C12 駁二大義',        en:'Dayi Pier-2',                                   dist:7.067},
-  'C13': {zh:'C13 駁二蓬萊',        en:'Penglai Pier-2',                                dist:7.556},
-  'C14': {zh:'C14 哈瑪星',          en:'Hamasen',                                       dist:8.162},
-  'C15': {zh:'C15 壽山公園',        en:'Shoushan Park',                                 dist:8.730},
-  'C16': {zh:'C16 文武聖殿',        en:'Wenwu Temple',                                  dist:9.129},
-  'C17': {zh:'C17 鼓山區公所',      en:'Gushan District Office',                        dist:9.910},
-  'C18': {zh:'C18 鼓山',            en:'Gushan',                                        dist:10.600},
-  'C19': {zh:'C19 馬卡道',          en:'Makadao',                                       dist:11.242},
-  'C20': {zh:'C20 臺鐵美術館',      en:'TRA Museum of Fine Arts',                       dist:11.803},
-  'C21A':{zh:'C21A 內惟藝術中心',   en:'Neiwei Arts Center',                            dist:12.203},
-  'C21': {zh:'C21 美術館',          en:'Kaohsiung Museum of Fine Arts',                 dist:12.651},
-  'C22': {zh:'C22 聯合醫院',        en:'Kaohsiung Municipal United Hospital',           dist:13.032},
-  'C23': {zh:'C23 龍華國小',        en:'Longhua Elementary School',                     dist:13.464},
-  'C24': {zh:'C24 愛河之心',        en:'Heart of Love River',                           dist:14.479},
-  'C25': {zh:'C25 新上國小',        en:'Sinshang Elementary School',                    dist:15.052},
-  'C26': {zh:'C26 大順民族',        en:'Dashun Minzu',                                  dist:15.480},
-  'C27': {zh:'C27 灣仔內(大順鼎山)',en:'Wanzihnei(Dashun Dingshan)',                    dist:16.164},
-  'C28': {zh:'C28 高雄高工',        en:'Kaohsiung Industrial High School',              dist:16.843},
-  'C29': {zh:'C29 樹德家商',        en:'Shu-Te Home-Economics & Commercial High School',dist:17.574},
-  'C30': {zh:'C30 科工館',          en:'Science and Technology Museum',                 dist:18.382},
-  'C31': {zh:'C31 聖功醫院',        en:'St. Joseph Hospital',                           dist:19.120},
-  'C32': {zh:'C32 凱旋公園',        en:'Kaisyuan Park',                                 dist:19.630},
-  'C33': {zh:'C33 衛生局',          en:'Department of Health',                          dist:20.130},
-  'C34': {zh:'C34 五權國小',        en:'Wucyuan Elementary School',                     dist:20.620},
-  'C35': {zh:'C35 凱旋武昌',        en:'Kaisyuan Wuchang',                              dist:21.110},
-  'C36': {zh:'C36 凱旋二聖',        en:'Kaisyuan Ersheng',                              dist:21.560},
-  'C37': {zh:'C37 輕軌機廠',        en:'LRT Depot',                                     dist:21.850}
-};
-const TOTAL_LOOP_KM = 22.100; // 環狀線一圈總里程(km)
-
-// 自動偵測 lrt-ticket.js 中的票價資料來源
-function findTicketDataSource(){
-  const candidateNames = ['LRT_TICKET', 'LRT_TICKETS', 'LRT_FARES', 'LRT_FARE_DATA', 'TICKET_DATA'];
-  for(const name of candidateNames){
-    if(typeof window[name] !== 'undefined' && window[name]) return window[name];
-  }
-  // 掃描全域變數，尋找符合 TDX 票價結構的陣列
-  for(const key of Object.keys(window)){
-    try{
-      const val = window[key];
-      if(Array.isArray(val) && val.length > 0 && val[0] && val[0].OriginStationID && val[0].DestinationStationID && val[0].Fares){
-        return val;
-      }
-    }catch(e){}
-  }
-  return null;
-}
-
-// 取得兩站間票價與距離（優先查 lrt-ticket.js，無資料則依里程級距自動計算）
-function getTicketAndDistance(origId, destId, dir){
-  const ticketSrc = findTicketDataSource();
-
-  // 情況 1：lrt-ticket.js 為 TDX 陣列格式
-  if(Array.isArray(ticketSrc)){
-    const rec = ticketSrc.find(x => x.OriginStationID === origId && x.DestinationStationID === destId);
-    if(rec && Array.isArray(rec.Fares)){
-      const fullObj = rec.Fares.find(f => (f.TicketType === 1 || f.TicketType === 3) && f.FareClass === 1);
-      const halfObj = rec.Fares.find(f => f.FareClass === 4 || f.FareClass === 5 || f.FareClass === 7);
-      const full = fullObj ? fullObj.Price : 20;
-      const half = halfObj ? halfObj.Price : Math.floor(full / 2);
-      const dist = typeof rec.TravelDistance === 'number' ? rec.TravelDistance : calcFallbackDist(origId, destId, dir);
-      const origEn = (rec.OriginStationName && rec.OriginStationName.En) || (STATION_META[origId]?.en || '');
-      const destEn = (rec.DestinationStationName && rec.DestinationStationName.En) || (STATION_META[destId]?.en || '');
-      return { full, half, dist, origEn, destEn, source: 'lrt-ticket.js' };
-    }
-  }
-
-  // 情況 2：lrt-ticket.js 為物件對照表格式（例如 LRT_TICKET['C1-C2'] 或 LRT_TICKET['C1']['C2']）
-  if(ticketSrc && typeof ticketSrc === 'object' && !Array.isArray(ticketSrc)){
-    const rec = ticketSrc[`${origId}-${destId}`] || ticketSrc[`${origId}_${destId}`] || (ticketSrc[origId] && ticketSrc[origId][destId]);
-    if(rec){
-      const full = rec.full ?? rec.price ?? rec.Price ?? 20;
-      const half = rec.half ?? Math.floor(full / 2);
-      const dist = rec.dist ?? rec.distance ?? rec.TravelDistance ?? calcFallbackDist(origId, destId, dir);
-      return {
-        full, half, dist,
-        origEn: STATION_META[origId]?.en || '',
-        destEn: STATION_META[destId]?.en || '',
-        source: 'lrt-ticket.js'
-      };
-    }
-  }
-
-  // 情況 3：無 lrt-ticket.js 或查無該區間 -> 依官方里程級距自動計算
-  const dist = calcFallbackDist(origId, destId, dir);
-  let full = 20;
-  if(dist > 9) full = 35;
-  else if(dist > 7) full = 30;
-  else if(dist > 5) full = 25;
-  const half = Math.floor(full / 2);
-
-  return {
-    full,
-    half,
-    dist,
-    origEn: STATION_META[origId]?.en || '',
-    destEn: STATION_META[destId]?.en || '',
-    source: '里程自動計算'
-  };
-}
-
-// 計算兩站行駛距離 (km)
-function calcFallbackDist(origId, destId, dir){
-  const mA = STATION_META[origId];
-  const mB = STATION_META[destId];
-  if(!mA || !mB) return 0;
-  const fwdDist = (mB.dist - mA.dist + TOTAL_LOOP_KM) % TOTAL_LOOP_KM;
-  const revDist = (mA.dist - mB.dist + TOTAL_LOOP_KM) % TOTAL_LOOP_KM;
-  const d = dir === 'fwd' ? fwdDist : revDist;
-  return Math.round(d * 1000) / 1000;
-}
-
-// 解析 "HHMM,HHMM" → 分鐘陣列（支援跨午夜 00:00~03:59）
-function parseTimes(str){
-  if(!str) return [];
-  return str.split(',').filter(Boolean).map(s=>{
-    let h=parseInt(s.substring(0,2),10), m=parseInt(s.substring(2,4),10);
-    if(h < 4) h += 24;
-    return h*60+m;
-  }).sort((a,b)=>a-b);
-}
-
-function fmt(m){
-  const hh = Math.floor(m/60)%24;
-  const mm = m%60;
-  return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-}
-
-// 取某站某方向某日期的到站時間陣列（優先沿用 LRT_DATA 實測，其餘抓行駛方向最近上游實測站）
-function getStationTimes(stationId, dayType, dir){
-  const dayPrefix = dayType === 'weekday' ? 'w' : 'h';
-  const dirSuffix = dir === 'fwd' ? 'f' : 'r';
-  const key = dayPrefix + dirSuffix;
-
-  const d = LRT_DATA[stationId];
-  if(d && d[key]) return parseTimes(d[key]);
-
-  const targetIdx = LRT_STATIONS.findIndex(s => s.id === stationId);
-  const targetSt = LRT_STATIONS[targetIdx];
-  const n = LRT_STATIONS.length;
-  const step = dir === 'fwd' ? -1 : 1;
-
-  let refSt = LRT_STATIONS[0];
-  for(let i = 1; i < n; i++){
-    const candIdx = (targetIdx + i * step + n) % n;
-    const candSt = LRT_STATIONS[candIdx];
-    if(LRT_DATA[candSt.id] && LRT_DATA[candSt.id][key]){
-      refSt = candSt;
-      break;
-    }
-  }
-
-  const off = dir === 'fwd'
-    ? (targetSt.f - refSt.f + LOOP) % LOOP
-    : (targetSt.r - refSt.r + LOOP) % LOOP;
-
-  return parseTimes(LRT_DATA[refSt.id][key]).map(t => t + off);
-}
-
-let allStations=[];
-window.onload=function(){
-  if(typeof LRT_STATIONS === 'undefined' || typeof LRT_DATA === 'undefined'){
-    alert('找不到 lrt-data.js 資料檔，請確認兩個檔案位於同一資料夾內！');
+window.onload = function () {
+  if (typeof LRT_ENGINE === 'undefined') {
+    alert('找不到 lrt-engine.js，請確認檔案位於同一資料夾！');
     return;
   }
-  const sSel=document.getElementById('startStation'), eSel=document.getElementById('endStation');
-  LRT_STATIONS.forEach((s,i)=>{
-    const meta = STATION_META[s.id];
-    const en = meta ? meta.en : '';
-    const displayName = en ? `${s.name} ${en}` : s.name;
-    allStations.push({...s, en, displayName, idx:i});
-    sSel.add(new Option(displayName, i));
-    eSel.add(new Option(displayName, i));
+  const sSel = document.getElementById('startStation');
+  const eSel = document.getElementById('endStation');
+  LRT_ENGINE.getStations().forEach(s => {
+    sSel.add(new Option(s.displayName, s.id));
+    eSel.add(new Option(s.displayName, s.id));
   });
-  sSel.selectedIndex=0;
-  eSel.selectedIndex=14;
+  sSel.selectedIndex = 0;
+  eSel.selectedIndex = 14;
 
-  const now=new Date();
-  document.getElementById('depTime').value=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const now = new Date();
+  document.getElementById('depTime').value =
+    String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 
-  document.querySelectorAll('input[name="dayType"]').forEach(r=>{
-    r.addEventListener('change',function(){
-      document.querySelectorAll('.date-selector label').forEach(l=>l.classList.remove('active'));
+  document.querySelectorAll('input[name="dayType"]').forEach(r => {
+    r.addEventListener('change', function () {
+      document.querySelectorAll('.date-selector label').forEach(l => l.classList.remove('active'));
       this.closest('label').classList.add('active');
-      if(document.getElementById('result').style.display==='block') calculateRoute();
+      if (document.getElementById('result').style.display === 'block') renderRoute();
     });
   });
 };
 
-function calculateRoute(){
-  const dayType=document.querySelector('input[name="dayType"]:checked').value;
-  const sIdx=parseInt(document.getElementById('startStation').value,10);
-  const eIdx=parseInt(document.getElementById('endStation').value,10);
-  const depStr=document.getElementById('depTime').value;
+function renderRoute() {
+  const res = LRT_ENGINE.queryRoute({
+    startId: document.getElementById('startStation').value,
+    endId: document.getElementById('endStation').value,
+    dayType: document.querySelector('input[name="dayType"]:checked').value,
+    depTime: document.getElementById('depTime').value
+  });
 
-  if(sIdx===eIdx){alert('出發站與到達站相同！');return}
-  if(!depStr){alert('請選擇出發時間！');return}
+  if (res.error) { alert(res.error); return; }
 
-  const A=allStations[sIdx], B=allStations[eIdx];
-  const userMin=parseTimeStr(depStr);
-  const dayLabel=dayType==='holiday'?'🏖️ 假日':'📅 平常日';
+  const dayLabel = res.dayType === 'holiday' ? '🏖️ 假日' : '📅 平常日';
+  document.getElementById('routeType').innerHTML = `${res.dirName} <span style="font-size:13px;color:#888">${dayLabel}</span>`;
+  document.getElementById('trainDep').textContent = res.trains[0].depTime;
+  document.getElementById('trainArr').textContent = res.trains[0].arrTime;
+  document.getElementById('duration').textContent = `${res.duration} 分鐘 / ${res.distance.toFixed(2)} 公里`;
+  document.getElementById('stopCount').textContent = res.stopCount + ' 站';
+  document.getElementById('fareFull').textContent = res.fare.full + ' 元';
+  document.getElementById('fareHalf').textContent = res.fare.half + ' 元';
+  document.getElementById('fareSource').textContent = res.fare.source;
 
-  // 選擇較快方向
-  const fwdDur=(B.f-A.f+LOOP)%LOOP;
-  const revDur=(B.r-A.r+LOOP)%LOOP;
-  let dir, ride;
-  if(fwdDur<=revDur){dir='fwd'; ride=fwdDur}
-  else{dir='rev'; ride=revDur}
-  const dirName=dir==='fwd'?'順行（1號線 順時針）':'逆行（2號線 逆時針）';
+  let html = `<strong>行程：</strong>${res.from.zh} <span class="en-name">${res.from.en}</span> → ${res.to.zh} <span class="en-name">${res.to.en}</span><br>
+• 方向：${res.dirName}<br>
+• 行駛：<strong>${res.duration} 分鐘</strong>｜距離：<strong>${res.distance.toFixed(2)} km</strong>｜經過 <strong>${res.stopCount} 站</strong><br>
+• <strong>【首選】</strong>${res.from.zh} ${res.trains[0].depTime} → ${res.to.zh} ${res.trains[0].arrTime}`;
 
-  // 取得出發站到站陣列
-  const times=getStationTimes(A.id, dayType, dir);
-  const next=times.filter(t=>t>=userMin).slice(0,2);
-  if(next.length===0){alert('已過末班車');return}
-  const dep1=next[0], arr1=dep1+ride;
-
-  // 經過站數
-  let cnt=0;
-  if(dir==='fwd'){let i=sIdx; while(i!==eIdx){i=(i+1)%LRT_STATIONS.length; cnt++}}
-  else{let i=sIdx; while(i!==eIdx){i=(i-1+LRT_STATIONS.length)%LRT_STATIONS.length; cnt++}}
-
-  // 取得票價與距離（優先 lrt-ticket.js，否則自動計算）
-  const ticketInfo = getTicketAndDistance(A.id, B.id, dir);
-  const fullA = `${A.name} <span class="en-name">${ticketInfo.origEn || A.en}</span>`;
-  const fullB = `${B.name} <span class="en-name">${ticketInfo.destEn || B.en}</span>`;
-
-  document.getElementById('routeType').innerHTML=`${dirName} <span style="font-size:13px;color:#888">${dayLabel}</span>`;
-  document.getElementById('trainDep').textContent=fmt(dep1);
-  document.getElementById('trainArr').textContent=fmt(arr1);
-  document.getElementById('duration').textContent=`${ride} 分鐘 / ${ticketInfo.dist.toFixed(2)} 公里`;
-  document.getElementById('stopCount').textContent=cnt+' 站';
-  document.getElementById('fareFull').textContent=ticketInfo.full+' 元';
-  document.getElementById('fareHalf').textContent=ticketInfo.half+' 元';
-  document.getElementById('fareSource').textContent=ticketInfo.source;
-
-  let html=`<strong>行程：</strong>${fullA} → ${fullB}<br>
-• 方向：${dirName}<br>
-• 行駛：<strong>${ride} 分鐘</strong>｜距離：<strong>${ticketInfo.dist.toFixed(2)} km</strong>｜經過 <strong>${cnt} 站</strong><br>
-• <strong>【首選】</strong>${A.name} ${fmt(dep1)} → ${B.name} ${fmt(arr1)}`;
-  if(next.length>1){
-    html+=`<div class="alt-option">• <strong>【次一班】</strong>${A.name} ${fmt(next[1])} → ${B.name} ${fmt(next[1]+ride)}</div>`;
+  if (res.trains.length > 1) {
+    html += `<div class="alt-option">• <strong>【次一班】</strong>${res.from.zh} ${res.trains[1].depTime} → ${res.to.zh} ${res.trains[1].arrTime}</div>`;
+  }
+  if (res.transfers.length) {
+    html += `<div class="warn">🔁 轉乘：${res.transfers.join('、')}</div>`;
+  }
+  if (res.hasDepotWarning) {
+    html += `<div class="warn">⚠️ C1 籬仔內為端點站，部分列車抵達後收車，請留意。</div>`;
   }
 
-  // 轉乘提示
-  const tr=[TRANSFER[A.id],TRANSFER[B.id]].filter(Boolean);
-  if(tr.length) html+=`<div class="warn">🔁 轉乘：${tr.join('、')}</div>`;
-
-  // C1 收車提醒
-  if(['C1','C2','C37'].includes(A.id)||['C1','C2','C37'].includes(B.id))
-    html+=`<div class="warn">⚠️ C1 籬仔內為端點站，部分列車抵達後收車，請留意。</div>`;
-
-  document.getElementById('transferDetail').innerHTML=html;
-  document.getElementById('transferDetail').style.display='block';
-  document.getElementById('result').style.display='block';
-}
-
-function parseTimeStr(s){
-  let [h,m]=s.split(':').map(Number);
-  if(h < 4) h += 24;
-  return h*60+m;
+  document.getElementById('transferDetail').innerHTML = html;
+  document.getElementById('transferDetail').style.display = 'block';
+  document.getElementById('result').style.display = 'block';
 }
 </script>
 </body>
